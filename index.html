@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Put a Price On It</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link
+            href="https://fonts.googleapis.com/css2?family=Pacifico&family=Quicksand:wght@400;600&display=swap"
+            rel="stylesheet"
+        />      
+        <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+        <style>
+            * {
+                box-sizing: border-box;
+                margin: 0;
+                padding: 0;
+            }
+            body {
+                font-family: "Quicksand", sans-serif;
+                min-height: 100vh;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                padding: 3rem 1rem;
+                background: linear-gradient(135deg, #b8860b, #f6e27a 30%, #d4a937 55%, #f9f295 75%, #b8860b);
+            }
+            #container {
+                width: 100%;
+                max-width: 900px;
+                display: flex;
+                flex-direction: column;
+                background: rgba(255, 255, 255, 0.9);
+                border-radius: 24px;
+                box-shadow: 0 10px 40px rgba(120, 80, 0, 0.35);
+                overflow: hidden;
+            }
+            #messages {
+                overflow-y: auto;
+                padding: 2rem;
+                display: flex;
+                flex-direction: column;
+                gap: 1.5rem;
+                min-height: 450px;
+                max-height: 70vh;
+            }
+            .msg {
+                line-height: 1.5;
+                max-width: 80%;
+            }
+            .msg.user {
+                align-self: flex-end;
+                text-align: right;
+            }
+            .msg .role {
+                font-size: 0.75rem;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+                color: #999;
+                margin-bottom: 0.25rem;
+            }
+            .msg.loading .content {
+                color: #999;
+            }
+            #input-area {
+                display: flex;
+                gap: 1rem;
+                padding: 1.5rem;
+                border-top: 1px solid #e0e0e0;
+            }
+            #user-input {
+                flex: 1;
+                padding: 0.75rem 0;
+                border: none;
+                border-bottom: 2px solid #e6c766;
+                background: transparent;
+                font-family: "Quicksand", sans-serif;
+                font-size: 1rem;
+                outline: none;
+            }
+            #user-input:focus {
+                border-bottom-color: #b8860b;
+            }
+            button {
+                padding: 0.75rem 1.5rem;
+                background: linear-gradient(135deg, #d4a937, #f6e27a, #b8860b);
+                color: #4a3500;
+                border: none;
+                border-radius: 999px;
+                font-family: "Quicksand", sans-serif;
+                font-size: 0.9rem;
+                font-weight: 600;
+                cursor: pointer;
+                box-shadow: 0 3px 10px rgba(120, 80, 0, 0.3);
+                transition: transform 0.15s;
+            }
+            button:hover {
+                transform: scale(1.05);
+            }
+            .tool {
+                font-family: ui-monospace, monospace;
+                font-size: 0.75rem;
+                color: #5c4a1a;
+                background: #fdf6e3;
+                border-left: 3px solid #d4a937;
+                border-radius: 8px;
+                padding: 0.5rem 0.75rem;
+                margin: 0.25rem 0 0.75rem;
+                white-space: pre-wrap;
+                word-break: break-word;
+            }
+            .tool .label {
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+                color: #b8860b;
+                font-weight: 600;
+            }
+            button:disabled {
+                opacity: 0.3;
+            }
+                        .content ul,
+            .content ol {
+                padding-left: 1.4rem;
+                margin: 0.4rem 0;
+            }
+            .content p {
+                margin: 0.4rem 0;
+            }
+            #header {
+                text-align: center;
+                padding: 1.5rem 2rem 1rem;
+                border-bottom: 1px solid #f0e2b0;
+            }
+            #header h1 {
+                font-family: "Pacifico", cursive;
+                font-weight: 400;
+                font-size: 2.6rem;
+                background: linear-gradient(135deg, #b8860b, #e6c766, #b8860b);
+                -webkit-background-clip: text;
+                background-clip: text;
+                color: transparent;
+            }
+            .tagline {
+                color: #8a6d1d;
+                font-size: 0.95rem;
+                margin-top: 0.25rem;
+            }
+        </style>
+    </head>
+    <body>
+        <div id="container">
+            <header id="header">
+                <h1>Put a Price On It</h1>
+                <p class="tagline">If you liked it, then you should put a price on it 💍</p>
+            </header>
+            <div id="messages"></div>
+            <div id="input-area">
+                <input
+                    type="text"
+                    id="user-input"
+                    placeholder="e.g.'Hey Goldy, a 5g 18k gold ring sells for $2,500. How much is the gold value?'"
+                    autocomplete="off"
+                />
+                <button id="send-btn">Price it</button>
+            </div>
+        </div>
+        <script>
+            const messages = document.getElementById("messages");
+            const userInput = document.getElementById("user-input");
+            const sendBtn = document.getElementById("send-btn");
+            let sessionId = null;
+
+            function addMessage(role, text, isLoading = false) {
+                const div = document.createElement("div");
+                div.className =
+                    "msg " +
+                    (role === "you" ? "user" : "assistant") +
+                    (isLoading ? " loading" : "");
+                div.innerHTML =
+                    '<div class="role">' +
+                    role +
+                    '</div><div class="content">' +
+                    text +
+                    "</div>";
+                messages.appendChild(div);
+                messages.scrollTop = messages.scrollHeight;
+                return div;
+            }
+
+            async function send() {
+                const text = userInput.value.trim();
+                if (!text) return;
+
+                userInput.value = "";
+                sendBtn.disabled = true;
+                addMessage("you", text);
+                const loading = addMessage("Goldy", "Goldy is digging...", true);
+
+                try {
+                    const res = await fetch("/chat", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            message: text,
+                            session_id: sessionId,
+                        }),
+                    });
+                    const data = await res.json();
+                    sessionId = data.session_id;
+
+                    // Show each tool the harness ran, above the assistant's answer
+                    for (const call of data.tool_calls || []) {
+                        const div = document.createElement("div");
+                        div.className = "tool";
+                        const label = document.createElement("span");
+                        label.className = "label";
+                        label.textContent = "tool call  ";
+                        div.appendChild(label);
+                        div.appendChild(
+                            document.createTextNode(
+                                call.name + "(" + JSON.stringify(call.args) + ")\n→ " + call.result,
+                            ),
+                        );
+                        messages.insertBefore(div, loading);
+                    }
+                    loading.querySelector(".content").innerHTML =
+                        marked.parse(data.response);
+                    loading.classList.remove("loading");
+                } catch (e) {
+                    loading.querySelector(".content").textContent =
+                        "Error: " + e.message;
+                    loading.classList.remove("loading");
+                }
+                sendBtn.disabled = false;
+                userInput.focus();
+            }
+
+            sendBtn.addEventListener("click", send);
+            userInput.addEventListener("keydown", function (e) {
+                if (e.key === "Enter") send();
+            });
+            addMessage(
+                "Goldy",
+                "Hey, I'm the Put a Price On It agent, you can call me Goldy! Give me a US retail price and I'll turn it into a shelf price for any market, with today's exchange rate, local VAT and a clean luxury rounding. I can also tell you what the gold, silver or platinum in a piece is worth today, and how much of the price it represents. Just remember: always tell me the currency!",
+            );
+            userInput.focus();
+        </script>
+    </body>
+</html>
